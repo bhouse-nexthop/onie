@@ -1,1 +1,2 @@
 0005-efi-sb-prefer-legacy-SHIM_LOCK-verify-for-pre-SBAT-kernels.patch
+0006-x86_64-efi-relocator-patch-the-copied-stub-not-.text.patch
