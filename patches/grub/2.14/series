@@ -1,1 +1,4 @@
 0005-efi-sb-prefer-legacy-SHIM_LOCK-verify-for-pre-SBAT-kernels.patch
+0006-disable-efi-fallback-to-legacy.patch
+0007-efi-peimage.patch
+0008-ONIE-build-glue-configure.ac-aux-dir-before-system-extensions.patch
