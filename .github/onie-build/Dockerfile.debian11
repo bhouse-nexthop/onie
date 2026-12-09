@@ -6,8 +6,8 @@
 # Debian 13 host; they need this Debian 11 image instead.  See
 # README.toolchain.md.
 #
-# It is the Debian 11 image the tree used before the toolchain move,
-# unchanged: secure-boot key generation and EFI signing tooling (gnupg2,
+# It is the Debian 11 image the tree used before the toolchain move, plus
+# meson/ninja for flashrom 1.x: secure-boot key generation and EFI signing tooling (gnupg2,
 # efitools, sbsigntool, pesign) and the NSS command-line tools the shim
 # signing step shells out to (libnss3-tools: pk12util/certutil).
 FROM debian:11
@@ -65,7 +65,9 @@ RUN apt-get update && apt-get install -y \
     libtool \
     libtool-bin \
     locales \
+    meson \
     mtools \
+    ninja-build \
     pkgconf \
     python-all-dev \
     python3-all-dev \
