@@ -1,0 +1,64 @@
+#!/bin/bash
+
+#  Copyright (C) 2026 Brad House <bhouse@nexthop.ai>
+#
+#  SPDX-License-Identifier:     GPL-2.0
+
+# Print a warning banner about a build that uses a legacy toolchain or a
+# pinned kernel (see README.toolchain.md).  make/toolchain-check.make calls
+# it at the start of the build and again at the end of "make all".
+#
+# usage: onie-pin-warning [--countdown SECONDS] <note>...
+#
+# Each <note> is one item of the banner.  The banner goes to stderr.  With
+# --countdown, and only when stderr is a terminal, wait SECONDS before
+# returning so that someone at the keyboard can abort with Ctrl-C.  A
+# build without a terminal (CI, a pipe, a log file) never waits.  The
+# build is never stopped.
+
+countdown=0
+if [ "$1" = "--countdown" ] ; then
+    countdown="$2"
+    shift 2
+fi
+
+width=74
+rule=$(printf '%*s' $((width + 4)) '' | tr ' ' '#')
+line() {
+    printf '# %-*s #\n' $width "$1"
+}
+
+{
+    echo
+    echo "$rule"
+    line "WARNING: this build is not using the supported versions"
+    line ""
+    for note in "$@" ; do
+        first=yes
+        echo "$note" | fold -s -w $((width - 2)) | while IFS= read -r l ; do
+            if [ $first = yes ] ; then
+                line "- $l"
+                first=no
+            else
+                line "  $l"
+            fi
+        done
+    done
+    line ""
+    line "Pinning GCC_VERSION or LINUX_VERSION is not recommended without a"
+    line "legitimate need: pinned versions miss security and bug fixes and"
+    line "are not tested.  See README.toolchain.md in the ONIE source tree."
+    echo "$rule"
+} >&2
+
+if [ "$countdown" -gt 0 ] 2>/dev/null && [ -t 2 ] ; then
+    n=$countdown
+    while [ $n -gt 0 ] ; do
+        printf '\rContinuing in %2d s; press Ctrl-C to abort. ' $n >&2
+        sleep 1
+        n=$((n - 1))
+    done
+    printf '\r%*s\r' 50 '' >&2
+fi
+echo >&2
+exit 0
