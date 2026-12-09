@@ -16,19 +16,72 @@
 #  To upgrade sha1 for new package:
 #     sha1sum ./gcc-8.3.0.tar.xz > ./upstream/gcc-8.3.0.tar.xz.sha1
 #     https://ftp.gnu.org/pub/gnu/gcc/gcc-8.3.0/gcc-8.3.0.tar.xz
-GCC_VERSION 			?= 8.3.0
+#
+# Toolchains this tree builds (see README.toolchain.md):
+#   14.4.0  the default: crosstool-NG 1.29.0, Debian 13 build image
+#   8.3.0   legacy, for machines that still pin it: crosstool-NG 1.24.0,
+#           its original configs, Debian 11 build image
+#           (.github/onie-build/Dockerfile.debian11)
+XTOOLS_DEFAULT_GCC_VERSION	= 14.4.0
+XTOOLS_LEGACY_GCC_VERSIONS	= 8.3.0
+GCC_VERSION 			?= $(XTOOLS_DEFAULT_GCC_VERSION)
+
+ifneq ($(filter $(GCC_VERSION),$(XTOOLS_LEGACY_GCC_VERSIONS)),)
+  XTOOLS_LEGACY = yes
+else
+  XTOOLS_LEGACY = no
+endif
+
+# Stop before anything is fetched or built for a toolchain that cannot be
+# built here.  (A "clean" goal still runs.)
+ifndef MAKE_CLEAN
+  ifeq ($(filter $(GCC_VERSION),$(XTOOLS_DEFAULT_GCC_VERSION) $(XTOOLS_LEGACY_GCC_VERSIONS)),)
+    $(error GCC $(GCC_VERSION) is no longer supported; use $(XTOOLS_DEFAULT_GCC_VERSION) (default) or $(XTOOLS_LEGACY_GCC_VERSIONS) (legacy) and drop or update the GCC_VERSION pin.  See README.toolchain.md)
+  endif
+  # crosstool-NG 1.24.0 and GCC 8.3.0 do not build with a GCC 14 host
+  # compiler (the Debian 13 build image).
+  ifeq ($(XTOOLS_LEGACY),yes)
+    XTOOLS_HOST_GCC_MAJOR := $(firstword $(subst ., ,$(shell gcc -dumpversion 2>/dev/null)))
+    ifeq ($(shell test "0$(XTOOLS_HOST_GCC_MAJOR)" -ge 14 && echo too-new),too-new)
+      $(error GCC $(GCC_VERSION) is a legacy toolchain and does not build on this host (host GCC $(XTOOLS_HOST_GCC_MAJOR), as in the Debian 13 build image); build in the Debian 11 image, .github/onie-build/Dockerfile.debian11.  See README.toolchain.md)
+    endif
+  endif
+endif
 
 # https://uclibc-ng.org/
 XTOOLS_LIBC 			?= uClibc-ng
-XTOOLS_LIBC_VERSION 		?= 1.0.38
+ifeq ($(XTOOLS_LEGACY),yes)
+  XTOOLS_LIBC_VERSION 		?= 1.0.38
+else
+  XTOOLS_LIBC_VERSION 		?= 1.0.60
+endif
+
+# Kernel-headers version the cross toolchain (uClibc) is built against.
+# Deliberately decoupled from LINUX_VERSION (the image kernel): a libc
+# built against an older-but-recent header set runs fine on a newer
+# kernel, so the image kernel can advance without rebuilding the cross
+# toolchain.  This is a crosstool-NG kernel series (major.minor, the
+# CT_LINUX_V_<major>_<minor> choice); crosstool-NG picks and verifies the
+# point release (6.16.9 in crosstool-NG 1.29.0).  The legacy toolchain
+# is built against the image kernel's headers, as before.
+XTOOLS_LINUX_VERSION 		?= 6.16
 
 # http://crosstool-ng.github.io/
 CROSSTOOL_NG_DESC		= crosstool-NG
-CROSSTOOL_NG_VERSION		= 1.24.0
+ifeq ($(XTOOLS_LEGACY),yes)
+  CROSSTOOL_NG_VERSION		= 1.24.0
+  CROSSTOOL_NG_URLS		+= $(ONIE_MIRROR) http://crosstool-ng.org/download/crosstool-ng \
+				   https://github.com/crosstool-ng/crosstool-ng/releases/download/crosstool-ng-$(CROSSTOOL_NG_VERSION)
+  CROSSTOOL_NG_SERIES		= series-1.24.0
+else
+  CROSSTOOL_NG_VERSION		= 1.29.0
+  CROSSTOOL_NG_URLS		+= $(ONIE_MIRROR) https://github.com/crosstool-ng/crosstool-ng/releases/download/crosstool-ng-$(CROSSTOOL_NG_VERSION)
+  CROSSTOOL_NG_SERIES		= series
+endif
 CROSSTOOL_NG_TARBALL		= crosstool-ng-$(CROSSTOOL_NG_VERSION).tar.xz
-CROSSTOOL_NG_URLS		+= $(ONIE_MIRROR) http://crosstool-ng.org/download/crosstool-ng
 CROSSTOOL_NG_BUILD_DIR		= $(BUILDDIR)/crosstool-ng
-CROSSTOOL_NG_STAMP_DIR		= $(CROSSTOOL_NG_BUILD_DIR)/stamp
+# The legacy crosstool-NG keeps its stamps apart, so one tree can build both.
+CROSSTOOL_NG_STAMP_DIR		= $(CROSSTOOL_NG_BUILD_DIR)/stamp$(if $(filter yes,$(XTOOLS_LEGACY)),-$(CROSSTOOL_NG_VERSION))
 CROSSTOOL_NG_DIR		= $(CROSSTOOL_NG_BUILD_DIR)/crosstool-ng-$(CROSSTOOL_NG_VERSION)
 
 CROSSTOOL_NG_SRCPATCHDIR	= $(PATCHDIR)/crosstool-NG
@@ -82,8 +135,8 @@ crosstool-ng-patch: $(CROSSTOOL_NG_PATCH_STAMP)
 $(CROSSTOOL_NG_PATCH_STAMP): $(CROSSTOOL_NG_SOURCE_STAMP)
 	$(Q) rm -f $@ && eval $(PROFILE_STAMP)
 	$(Q) echo "==== Patching Crosstool_Ng ===="
-	$(Q) if test -s $(CROSSTOOL_NG_SRCPATCHDIR)/series; then \
-		$(SCRIPTDIR)/apply-patch-series $(CROSSTOOL_NG_SRCPATCHDIR)/series $(CROSSTOOL_NG_DIR); \
+	$(Q) if test -s $(CROSSTOOL_NG_SRCPATCHDIR)/$(CROSSTOOL_NG_SERIES); then \
+		$(SCRIPTDIR)/apply-patch-series $(CROSSTOOL_NG_SRCPATCHDIR)/$(CROSSTOOL_NG_SERIES) $(CROSSTOOL_NG_DIR); \
 	     fi
 	$(Q) touch $@
 

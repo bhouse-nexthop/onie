@@ -363,6 +363,13 @@ ifeq ($(SECURE_BOOT_ENABLE),yes)
   KEYUTILS_ENABLE = yes
 endif
 
+# glibc 2.39 and later ship no libcrypt; build libxcrypt for crypt().
+ifeq ($(XTOOLS_LIBC),glibc)
+  ifeq ($(shell printf '%s\n' 2.39 "$(XTOOLS_LIBC_VERSION)" | sort -V | head -n1),2.39)
+    LIBXCRYPT_ENABLE = yes
+  endif
+endif
+
 include make/kernel-download.make
 ifeq ($(XTOOLS_ENABLE),yes)
   include make/crosstool-ng.make
@@ -377,6 +384,9 @@ ifeq ($(UBOOT_ENABLE),yes)
   include make/u-boot.make
 endif
 include make/compiler.make
+ifeq ($(LIBXCRYPT_ENABLE),yes)
+  include make/libxcrypt.make
+endif
 include make/busybox.make
 include make/zlib.make
 include make/lzo.make
@@ -512,6 +522,10 @@ ifeq ($(FIRMWARE_UPDATE_ENABLE),yes)
   include make/firmware-update.make
 endif
 
+# Legacy toolchain / pinned kernel warnings; after every package, so a
+# package's XTOOLS_DEFAULT_GCC_ONLY entry is seen.
+include make/toolchain-check.make
+
 # Some sub-package build scripts (notably grub's autogen.sh) invoke the
 # interpreter as "${PYTHON:-python}".  A bare "python" no longer exists on
 # modern systems now that python2 is gone, so point $(PYTHON) at python3.
@@ -534,6 +548,7 @@ download: $(DOWNLOAD)
 PHONY += all
 all: $(KERNEL) $(UBOOT) $(SYSROOT) $(IMAGE) $(SBOM_STAMP)
 	$(Q) echo "=== Finished making onie-$(PLATFORM) $(LSB_RELEASE_TAG) ==="
+	$(Q) $(ONIE_PIN_WARNING_END)
 
 PHONY += demo
 demo: $(KERNEL) $(DEMO_IMAGE)
