@@ -3,8 +3,10 @@
 # Debian 13 (trixie) host for the modernized toolchain.  Required because
 # kernel 6.18's objtool needs a newer host libelf than Debian 11 ships
 # (0.183 fails with "elf_update: invalid section alignment"), and
-# crosstool-NG 1.28 / GCC 14 align with the trixie host toolchain.  (The
-# old crosstool-NG 1.24 / GCC 8.3 toolchain could NOT build on trixie.)
+# crosstool-NG 1.28 / GCC 14 align with the trixie host toolchain.  The
+# legacy crosstool-NG 1.24 / GCC 8.3 toolchain does not build on trixie:
+# machines that pin GCC_VERSION = 8.3.0 use Dockerfile.debian11 instead
+# (README.toolchain.md).
 #
 # This image builds the generic kvm_x86_64 target with secure boot
 # enabled.  It includes the secure-boot tooling needed to exercise the SB
