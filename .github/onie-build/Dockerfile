@@ -1,41 +1,45 @@
-# ONIE build environment for CI.
+# ONIE build environment.
 #
-# Debian 11 is required: onie/build-config/Makefile still pulls in
-# python2-era tooling (python-all-dev) that is unavailable on newer
-# Debian releases.
-#
-# This image builds the generic kvm_x86_64 target with secure boot
-# enabled.  It includes the secure-boot key-generation and EFI signing
-# tooling (gnupg2, efitools, sbsigntool, pesign), and the NSS command-line
-# tools the shim signing step shells out to (libnss3-tools:
-# pk12util/certutil).  shim's ENABLE_SHIM_HASH step uses the host pesign
-# (Debian 11 ships pesign 0.112).
-FROM debian:11
+# DEBIAN selects the Debian release of the image:
+#   13 (default)  the default toolchain, GCC 14.4.0
+#   11            the legacy GCC 8.3.0 toolchain, which does not build on
+#                 Debian 13:  docker build --build-arg DEBIAN=11 ...
+# See README.toolchain.md.
+ARG DEBIAN=13
+FROM debian:${DEBIAN}
+ARG DEBIAN
 WORKDIR /onie
 
 # Tolerate transient Debian mirror hiccups (connection resets mid-fetch).
 RUN echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-retries
 
+# Build dependencies for crosstool-NG and the ONIE image: the ones that
+# differ between the releases in the case below, then the common ones.
+#
 # Debian 11 (bullseye) reached the end of its LTS support in August 2026
 # and its packages are moving off deb.debian.org (bullseye-security
 # already returns 404 for packages its index still lists), so install
 # from archive.debian.org, where the release is kept permanently.
-RUN printf '%s\n' \
-      'deb http://archive.debian.org/debian bullseye main' \
-      'deb http://archive.debian.org/debian bullseye-updates main' \
-      'deb http://archive.debian.org/debian-security bullseye-security main' \
-      > /etc/apt/sources.list && \
-    rm -f /etc/apt/sources.list.d/*
-
-# Build dependencies for crosstool-NG and the ONIE image.
-RUN apt-get update && apt-get install -y \
+RUN case "$DEBIAN" in \
+      11) printf '%s\n' \
+            'deb http://archive.debian.org/debian bullseye main' \
+            'deb http://archive.debian.org/debian bullseye-updates main' \
+            'deb http://archive.debian.org/debian-security bullseye-security main' \
+            > /etc/apt/sources.list && \
+          rm -f /etc/apt/sources.list.d/* && \
+          release_packages="bsdmainutils libncurses5 libncurses5-dev \
+            libnspr4-dev libnss3-dev libnss3-tools python-all-dev" ;; \
+      13) release_packages="bsdextrautils libncurses-dev" ;; \
+      *) echo "Unsupported Debian release DEBIAN=$DEBIAN (use 11 or 13)" >&2 ; \
+         exit 1 ;; \
+    esac && \
+    apt-get update && apt-get install -y $release_packages \
     autoconf \
     autoconf-archive \
     automake \
     autopoint \
     bc \
     bison \
-    bsdmainutils \
     build-essential \
     coreutils \
     cpio \
@@ -54,20 +58,14 @@ RUN apt-get update && apt-get install -y \
     libelf-dev \
     libexpat1 \
     libexpat1-dev \
-    libncurses5 \
-    libncurses5-dev \
-    libnspr4-dev \
-    libnss3-dev \
-    libnss3-tools \
     libpopt-dev \
-    pesign \
     libssl-dev \
     libtool \
     libtool-bin \
     locales \
     mtools \
+    pesign \
     pkgconf \
-    python-all-dev \
     python3-all-dev \
     python3-sphinx \
     python3-venv \

@@ -20,9 +20,25 @@
 #   CT_DEBUG_CT_SAVE_STEPS_GZIP=y
 #
 
+# The legacy toolchain keeps its original full .config files and naming: its
+# kernel headers follow the image kernel (LINUX_RELEASE).
+ifeq ($(XTOOLS_LEGACY),yes)
 XTOOLS_CONFIG		?= conf/crosstool/gcc-$(GCC_VERSION)/$(XTOOLS_LIBC)-$(XTOOLS_LIBC_VERSION)/crosstool.$(ONIE_ARCH).config
+XTOOLS_HEADERS_VERSION	= $(LINUX_RELEASE)
+else
+XTOOLS_CONFIG		?= conf/crosstool/gcc-$(GCC_VERSION)/$(XTOOLS_LIBC)-$(XTOOLS_LIBC_VERSION)/crosstool.$(ONIE_ARCH).defconfig
+XTOOLS_HEADERS_VERSION	= $(XTOOLS_LINUX_VERSION)
+endif
+
+# Stop early when this GCC version has no crosstool-NG config for the
+# machine's architecture.
+ifndef MAKE_CLEAN
+  ifeq ($(wildcard $(XTOOLS_CONFIG)),)
+    $(error No GCC $(GCC_VERSION) toolchain config for ONIE_ARCH $(ONIE_ARCH) ($(XTOOLS_CONFIG) does not exist).  GCC $(GCC_VERSION) toolchains exist for: $(or $(sort $(patsubst crosstool.%,%,$(basename $(notdir $(wildcard conf/crosstool/gcc-$(GCC_VERSION)/*/crosstool.*config))))),none).  See README.toolchain.md)
+  endif
+endif
 XTOOLS_ROOT		= $(BUILDDIR)/x-tools
-XTOOLS_VERSION		= $(ONIE_ARCH)-g$(GCC_VERSION)-lnx$(LINUX_RELEASE)-$(XTOOLS_LIBC)-$(XTOOLS_LIBC_VERSION)
+XTOOLS_VERSION		= $(ONIE_ARCH)-g$(GCC_VERSION)-lnx$(XTOOLS_HEADERS_VERSION)-$(XTOOLS_LIBC)-$(XTOOLS_LIBC_VERSION)
 XTOOLS_DIR		= $(XTOOLS_ROOT)/$(XTOOLS_VERSION)
 XTOOLS_BUILD_DIR	= $(XTOOLS_DIR)/build
 XTOOLS_INSTALL_DIR	= $(XTOOLS_DIR)/install
@@ -68,28 +84,24 @@ CT_NG_COMPONENTS +=	\
 	mpfr-4.1.0.tar.xz		\
 	strace-4.26.tar.xz      \
 	zlib-1.2.11.tar.xz      
-else ifeq ($(GCC_VERSION),6.3.0)
+else ifeq ($(GCC_VERSION),14.4.0)
+# crosstool-NG 1.29.0 fetches the rest of the GCC 14.4.0 toolchain component
+# set itself, using its own pinned per-component checksums; the defconfig
+# points it at mirrors.kernel.org/gnu before the GNU hosts.
+#
+# The GCC companion libraries are fetched here instead.  crosstool-NG stops
+# the build at the first download whose digest does not match, without
+# trying its other mirrors, so a single mirror that serves a bad copy fails
+# the toolchain build.  fetch-package checks every download and moves on to
+# the next URL.  crosstool-NG then takes these from CT_LOCAL_TARBALLS_DIR
+# (DOWNLOADDIR) and does not download them.  Keep the versions in step with
+# the CT_GMP_V_* / CT_MPFR_V_* / CT_MPC_V_* / CT_ISL_V_* choices in the
+# defconfigs; the .sha1 pins match crosstool-NG's own chksum files.
 CT_NG_COMPONENTS +=	\
-	gcc-6.3.0.tar.bz2		\
-	binutils-2.28.tar.bz2		\
-	gdb-7.12.1.tar.xz		\
-	gmp-6.1.2.tar.xz		\
-	mpfr-3.1.5.tar.xz		\
-	isl-0.16.1.tar.xz		\
-	mpc-1.0.3.tar.gz		\
-	expat-2.2.0.tar.bz2		\
-	strace-4.16.tar.xz
-else ifeq ($(GCC_VERSION),4.9.2)
-CT_NG_COMPONENTS +=	\
-	gcc-4.9.2.tar.bz2		\
-	binutils-2.24.tar.bz2		\
-	gdb-7.11.1.tar.xz		\
-	gmp-6.0.0a.tar.xz		\
-	mpfr-3.1.2.tar.xz		\
-	isl-0.12.2.tar.bz2		\
-	mpc-1.0.2.tar.gz		\
-	expat-2.1.1.tar.bz2		\
-	strace-4.9.tar.xz
+	gmp-6.3.0.tar.xz		\
+	isl-0.27.tar.xz			\
+	mpc-1.3.1.tar.gz		\
+	mpfr-4.2.2.tar.xz
 else
   $(error CT_NG_COMPONENTS download: Unsupported GCC version: $(GCC_VERSION))
 endif
@@ -102,8 +114,10 @@ endif
 # Upstream locations for the crosstool-NG components, tried in order
 # after $(CROSSTOOL_ONIE_MIRROR) so a toolchain can still be built when
 # the ONIE mirror is unavailable.  Every tarball is still verified
-# against its SHA1 in $(UPSTREAMDIR).
-CT_NG_GNU_MIRRORS = http://ftp.gnu.org/gnu http://mirrors.kernel.org/gnu
+# against its SHA1 in $(UPSTREAMDIR).  mirrors.kernel.org comes first, as
+# in the crosstool-NG defconfigs: ftp.gnu.org has had outages where its
+# connections time out.
+CT_NG_GNU_MIRRORS = http://mirrors.kernel.org/gnu http://ftp.gnu.org/gnu
 
 # Packages found at $(CT_NG_GNU_MIRRORS)/<package>
 CT_NG_GNU_PKGS = autoconf automake binutils gdb gettext glibc gmp libiconv \
@@ -150,8 +164,10 @@ $(XTOOLS_DOWNLOAD_STAMP): $(XTOOLS_PREP_STAMP) | $(KERNEL_DOWNLOAD_STAMP) $(UCLI
 		$(F) $(CROSSTOOL_ONIE_MIRROR) $(call ct_ng_urls,$(F)) && ) true
 	$(Q) touch $@
 
+ifeq ($(XTOOLS_LEGACY),yes)
 #
-# Set CT_LINUX_VERSION and CT_LINUX_V_a_b=y in the new uClibc config.
+# Legacy toolchain: set CT_LINUX_VERSION and CT_LINUX_V_a_b=y in the copied
+# config, as before the toolchain move.
 #
 CT_LINUX_V = $(subst .,_,$(LINUX_VERSION))
 $(XTOOLS_BUILD_DIR)/.config: $(XTOOLS_CONFIG) $(XTOOLS_PREP_STAMP)
@@ -160,6 +176,24 @@ $(XTOOLS_BUILD_DIR)/.config: $(XTOOLS_CONFIG) $(XTOOLS_PREP_STAMP)
 	$(Q) echo "==== Setting kernel version to $(LINUX_VERSION).$(LINUX_MINOR_VERSION) in .config ===="
 	$(Q) sed -i 's/CT_LINUX_VERSION=.*"/CT_LINUX_VERSION="$(LINUX_VERSION).$(LINUX_MINOR_VERSION)"/g' $(XTOOLS_BUILD_DIR)/.config
 	$(Q) sed -i 's/CT_LINUX_V_$(CT_LINUX_V) is not set/CT_LINUX_V_$(CT_LINUX_V)=y/g' $(XTOOLS_BUILD_DIR)/.config
+else
+#
+# Select the toolchain kernel-headers series (CT_LINUX_V_a_b=y) before
+# expanding the defconfig, so kconfig resolves CT_LINUX_VERSION to the point
+# release crosstool-NG pins (and verifies) for that series, together with
+# every option derived from it.  Patching CT_LINUX_VERSION into the expanded
+# .config instead leaves crosstool-NG's newest kernel selected underneath and
+# names a version crosstool-NG holds no digest for.
+#
+CT_LINUX_V = $(subst .,_,$(XTOOLS_LINUX_VERSION))
+$(XTOOLS_BUILD_DIR)/.config: $(XTOOLS_CONFIG) $(XTOOLS_PREP_STAMP) $(CROSSTOOL_NG_BUILD_STAMP)
+	$(Q) echo "==== Expanding $(XTOOLS_CONFIG) into $@ via ct-ng defconfig (kernel headers $(XTOOLS_LINUX_VERSION)) ===="
+	$(Q) { cat $(XTOOLS_CONFIG) && echo "CT_LINUX_V_$(CT_LINUX_V)=y" ; } > $(XTOOLS_BUILD_DIR)/defconfig
+	$(Q) cd $(XTOOLS_BUILD_DIR) && DEFCONFIG=defconfig $(CROSSTOOL_NG_DIR)/ct-ng defconfig
+	$(Q) grep -q '^CT_LINUX_V_$(CT_LINUX_V)=y' $@ || \
+		{ echo "ERROR: crosstool-NG $(CROSSTOOL_NG_VERSION) has no kernel-headers series $(XTOOLS_LINUX_VERSION)" ; rm -f $@ ; false ; }
+
+endif
 
 xtools-config: $(XTOOLS_BUILD_DIR)/.config $(CROSSTOOL_NG_BUILD_STAMP)
 	$(Q) cd $(XTOOLS_BUILD_DIR) && $(CROSSTOOL_NG_DIR)/ct-ng menuconfig
