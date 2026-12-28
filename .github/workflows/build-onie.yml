@@ -113,7 +113,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The GCC 14 / Debian 13 toolchain build plus the full image (restored
       # x-tools cache + every package + kernel + recovery ISO) exceeds the
@@ -128,7 +128,7 @@ jobs:
           echo "Disk after cleanup:"; df -h /
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Determine host UID/GID
         id: ids
@@ -137,7 +137,7 @@ jobs:
           echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
 
       - name: Build the ONIE build-environment image
-        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .github/onie-build
           tags: onie-build-env:latest
@@ -182,7 +182,7 @@ jobs:
       # -- skipped it, so every later run paid the same rebuild forever.
       - name: Restore cross-toolchain cache
         id: xtools-cache
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/stamp-project
@@ -269,7 +269,7 @@ jobs:
       # tarball came from, digest errors); the job log has only its summary.
       - name: Upload crosstool-NG build log
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crosstool-ng-build-log-kvm_x86_64
           path: build/x-tools/*/build/build.log
@@ -318,7 +318,7 @@ jobs:
       # still preserves the toolchain for the next run.
       - name: Save cross-toolchain cache
         if: steps.xtools-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/stamp-project
@@ -361,7 +361,7 @@ jobs:
       # fetched from the run.  A missing SBOM fails the step rather than
       # silently uploading nothing.
       - name: Upload CycloneDX SBOM
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-kvm-sbom-cyclonedx
           path: build/images/kvm_x86_64-r0.sbom.cdx.json
@@ -369,7 +369,7 @@ jobs:
           retention-days: 7
 
       - name: Upload kvm recovery image
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-kvm-recovery-iso
           path: build/images/onie-recovery-x86_64-kvm_x86_64-r0.iso
@@ -381,7 +381,7 @@ jobs:
       # with, so the enrolled db matches the shipped image (regenerating would
       # not).  Demo keys only -- non-sensitive (see machine-security.make).
       - name: Upload secure-boot demo keys
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-kvm-sb-keys
           # Exclude the gpg-agent sockets that signing-keys-generate leaves in
@@ -396,7 +396,7 @@ jobs:
       # directly in install mode), the ONIE updater (to embed ONIE on a blank
       # disk first), and the demo OS installer (the NOS discovery installs).
       - name: Upload install-test images
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-kvm-install-images
           path: |
@@ -421,7 +421,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Enable KVM (grant /dev/kvm access)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -435,12 +435,12 @@ jobs:
             qemu-system-x86 qemu-utils ovmf python3-virt-firmware \
             xorriso sbsigntool
       - name: Download kvm recovery image
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: onie-kvm-recovery-iso
           path: build/images
       - name: Download secure-boot demo keys
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: onie-kvm-sb-keys
           path: encryption/machines/kvm_x86_64/keys
@@ -466,7 +466,7 @@ jobs:
               build/images/onie-recovery-x86_64-kvm_x86_64-r0.iso 300
       - name: Upload serial logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-boot-serial-log
           path: onie-boot-serial*.log
@@ -491,7 +491,7 @@ jobs:
     timeout-minutes: 75
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Enable KVM (grant /dev/kvm access)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -503,7 +503,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils
       - name: Download install-test images
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: onie-kvm-install-images
           path: build/images
@@ -526,7 +526,7 @@ jobs:
               build/images/kvm_x86_64-r0.initrd 240
       - name: Upload install serial logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-install-serial-log
           path: |
@@ -566,7 +566,7 @@ jobs:
     timeout-minutes: ${{ inputs.oce_scope == 'full' && 350 || 120 }}
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Enable KVM (grant /dev/kvm access)
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -582,7 +582,7 @@ jobs:
           python3 -m venv /tmp/oce-venv
           /tmp/oce-venv/bin/pip install --quiet jinja2 netifaces psutil
       - name: Download install-test images
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: onie-kvm-install-images
           path: build/images
@@ -602,7 +602,7 @@ jobs:
               "$SCOPE"
       - name: Upload OCE serial logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-oce-serial-log
           path: onie-oce-*.log
@@ -620,7 +620,7 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free up runner disk space
         run: |
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet \
@@ -628,14 +628,14 @@ jobs:
                       /usr/local/lib/node_modules || true
           df -h /
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Determine host UID/GID
         id: ids
         run: |
           echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"
           echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
       - name: Build the ONIE build-environment image
-        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .github/onie-build
           tags: onie-build-env:latest
@@ -648,7 +648,7 @@ jobs:
       # Same scheme as the kvm_x86_64 toolchain cache above.
       - name: Restore cross-toolchain cache
         id: xtools-cache
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/stamp-project
@@ -686,7 +686,7 @@ jobs:
       # tarball came from, digest errors); the job log has only its summary.
       - name: Upload crosstool-NG build log
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crosstool-ng-build-log-qemu_armv8a
           path: build/x-tools/*/build/build.log
@@ -694,7 +694,7 @@ jobs:
           retention-days: 7
       - name: Save cross-toolchain cache
         if: steps.xtools-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/stamp-project
@@ -709,7 +709,7 @@ jobs:
           docker run --rm -v "${PWD}:/onie" onie-build-env \
             bash -lc 'cd build-config && make -j"$(nproc)" MACHINE=qemu_armv8a all'
       - name: Upload qemu_armv8a recovery image
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-qemu-armv8a-recovery-iso
           path: build/images/onie-recovery-arm64-qemu_armv8a-r0.iso
@@ -726,13 +726,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install QEMU + AAVMF
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 ipxe-qemu
       - name: Download qemu_armv8a recovery image
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: onie-qemu-armv8a-recovery-iso
           path: build/images
@@ -743,7 +743,7 @@ jobs:
               build/images/onie-recovery-arm64-qemu_armv8a-r0.iso 900
       - name: Upload serial log
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: onie-boot-serial-log-armv8a
           path: onie-boot-serial-armv8a*.log
@@ -764,7 +764,7 @@ jobs:
       LEGACY_MAKE_ARGS: MACHINE=kvm_x86_64 GCC_VERSION=8.3.0 LINUX_VERSION=5.4 LINUX_MINOR_VERSION=86
     steps:
       - name: Checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free up runner disk space
         run: |
           sudo rm -rf /usr/local/lib/android /opt/hostedtoolcache /usr/share/dotnet \
@@ -772,14 +772,14 @@ jobs:
                       /usr/local/lib/node_modules || true
           df -h /
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Determine host UID/GID
         id: ids
         run: |
           echo "uid=$(id -u)" >> "$GITHUB_OUTPUT"
           echo "gid=$(id -g)" >> "$GITHUB_OUTPUT"
       - name: Build the Debian 11 build-environment image
-        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .github/onie-build
           # Its own tag, so it never replaces the Debian 13 onie-build-env.
@@ -794,7 +794,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=onie-build-env-debian11
       - name: Restore cross-toolchain cache
         id: xtools-cache
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/stamp-project
@@ -832,7 +832,7 @@ jobs:
       # tarball came from, digest errors); the job log has only its summary.
       - name: Upload crosstool-NG build log
         if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: crosstool-ng-build-log-kvm_x86_64-legacy
           path: build/x-tools/*/build/build.log
@@ -840,7 +840,7 @@ jobs:
           retention-days: 7
       - name: Save cross-toolchain cache
         if: steps.xtools-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/stamp-project
